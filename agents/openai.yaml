@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deploy Static HTML to Cloudflare"
+  short_description: "Publish static HTML pages to Cloudflare Workers with Wrangler."
+  default_prompt: "Deploy this local HTML page to a stable Cloudflare Workers URL and verify the live page updates."
