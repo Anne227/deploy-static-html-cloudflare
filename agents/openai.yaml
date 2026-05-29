@@ -1,4 +1,4 @@
 interface:
-  display_name: "Deploy Static HTML to Cloudflare"
-  short_description: "Publish static HTML pages to Cloudflare Workers with Wrangler."
-  default_prompt: "Deploy this local HTML page to a stable Cloudflare Workers URL and verify the live page updates."
+  display_name: "Deploy Static HTML"
+  short_description: "Publish static HTML with Cloudflare and a verified fallback URL."
+  default_prompt: "Deploy this local HTML page to a public URL, verify the page opens, and use GitHub Pages as a fallback if Cloudflare is inaccessible."
