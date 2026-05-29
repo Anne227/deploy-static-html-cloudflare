@@ -209,9 +209,20 @@ def main() -> int:
     parser.add_argument("--github-pages-branch", default="main")
     parser.add_argument("--github-pages-path", default="", help="Repo subdirectory to publish into, for example customer-usage")
     parser.add_argument("--github-pages-url", help="Override the computed GitHub Pages URL")
+    parser.add_argument(
+        "--allow-github-pages-fallback",
+        action="store_true",
+        help="Explicitly allow publishing to GitHub Pages if Cloudflare delivery fails",
+    )
     parser.add_argument("--verify-attempts", type=int, default=2)
     parser.add_argument("--verify-delay-seconds", type=int, default=5)
     args = parser.parse_args()
+
+    if args.github_pages_repo and not args.allow_github_pages_fallback:
+        raise RuntimeError(
+            "GitHub Pages fallback was requested but not explicitly allowed. "
+            "Add --allow-github-pages-fallback only when the user wants GitHub Pages."
+        )
 
     source = Path(args.source).expanduser().resolve()
     if not source.exists():

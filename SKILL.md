@@ -1,6 +1,6 @@
 ---
 name: deploy-static-html-cloudflare
-description: Deploy and maintain a single static HTML page or small static site as a verified public URL. Use when Codex needs to publish a local index.html, update a Cloudflare Workers/Pages static site with Wrangler, fall back to GitHub Pages when Cloudflare default domains are inaccessible, avoid manual uploads, and verify the final page can be opened.
+description: Deploy and maintain a single static HTML page or small static site on Cloudflare as a verified public URL. Use when Codex needs to publish a local index.html, update a Cloudflare Workers/Pages static site with Wrangler, avoid manual uploads, prefer Cloudflare custom domains when default Cloudflare domains are inaccessible, and verify the final page can be opened.
 ---
 
 # Deploy Static HTML to Cloudflare
@@ -9,7 +9,7 @@ description: Deploy and maintain a single static HTML page or small static site 
 
 Use Wrangler to deploy a clean static-assets directory to Cloudflare, then verify the final delivery URL. Do not deploy a working Git directory directly, because Wrangler will upload every file under the assets path, including `.git` and temporary files.
 
-Deployment success is not delivery success. For external-facing pages, the task is complete only when the final URL returns HTML and contains the expected page text. If `workers.dev` or `pages.dev` is blocked or unstable for the user, switch to GitHub Pages or another verified fallback and give that URL.
+Deployment success is not delivery success. For external-facing pages, the task is complete only when the final Cloudflare URL returns HTML and contains the expected page text. If `workers.dev` or `pages.dev` is blocked or unstable for the user, use a Cloudflare custom domain or another Cloudflare route. Do not publish to GitHub Pages unless the user explicitly asks for GitHub.
 
 Recommended flow:
 
@@ -18,8 +18,8 @@ edit local HTML
 -> copy only deployable assets to a clean deploy directory
 -> wrangler deploy --assets <clean-dir>
 -> verify the live URL with cache-busting query params
--> if Cloudflare is not accessible, publish/verify a GitHub Pages fallback
--> return only the verified public URL
+-> if the default Cloudflare URL is not accessible, use a Cloudflare custom domain or route
+-> return only the verified Cloudflare public URL
 ```
 
 ## Preconditions
@@ -31,7 +31,7 @@ Check these before deploying:
 - The target HTML page is named `index.html`, or the deploy directory contains an `index.html`.
 - The deploy target is known, usually a Worker name such as `bi-dashboard`.
 - The desired public URL is known or expected, usually `https://<worker-name>.<subdomain>.workers.dev/`.
-- For external sharing, have a fallback ready, preferably a GitHub repo with Pages enabled or credentials that can enable it.
+- For external sharing, prefer a Cloudflare custom domain when `workers.dev` or `pages.dev` is blocked.
 
 If Wrangler is missing, install it with the user's available package manager. If no package manager exists but Node is available, bootstrap npm or install Wrangler into a user-local directory. Do not require global system changes unless the user asks.
 
@@ -113,35 +113,26 @@ If Wrangler is missing, install it with the user's available package manager. If
 
    This should return `404`.
 
-6. Verify the user-facing URL.
+6. Verify the user-facing Cloudflare URL.
 
    If Cloudflare verification fails or the user says the link cannot open:
 
    - Do not keep retrying similar `workers.dev` or `pages.dev` subdomains.
-   - Publish the same `index.html` to GitHub Pages, or reuse another domain already known to open.
-   - Verify `HTTP 200`, `content-type: text/html`, and all expected markers on the fallback URL.
-   - The final answer should make the fallback URL the primary URL.
+   - Use a Cloudflare custom domain, Worker route, or another Cloudflare-hosted URL already known to open.
+   - Verify `HTTP 200`, `content-type: text/html`, and all expected markers on that Cloudflare URL.
+   - If no accessible Cloudflare domain exists, report that a custom domain is required rather than publishing to GitHub.
 
-## GitHub Pages Fallback
+## Cloudflare Custom Domain
 
-Use GitHub Pages when Cloudflare default domains cannot be opened by the user or target audience. This is a delivery fallback, not just version history.
+Use a custom domain when Cloudflare default domains cannot be opened by the user or target audience. The HTML can still be deployed with Wrangler; the verified URL should be the custom domain or route.
 
-Minimum manual flow:
+Typical options:
 
-```bash
-git status --short
-git add index.html path/index.html
-git commit -m "Update dashboard"
-git push
-```
+- `https://bi.example.com/`
+- `https://example.com/bi-dashboard/`
+- An existing Cloudflare Worker route under a domain the user has already verified can open.
 
-Ensure Pages is enabled from the target branch and verify:
-
-```text
-https://<owner>.github.io/<repo>/<path>/
-```
-
-The bundled script can do this automatically when `--github-pages-repo` is provided.
+GitHub Pages is opt-in only. Do not use it for fallback unless the user explicitly requests GitHub.
 
 ## When the Live Page Does Not Change
 
@@ -167,7 +158,17 @@ python3 scripts/deploy_static_html_cloudflare.py \
 
 The script creates a clean deploy directory, runs Wrangler, verifies live markers, and checks that `/.git/config` is not exposed.
 
-For external-facing pages, prefer passing a GitHub Pages fallback so the script can still return a working public URL when Cloudflare default domains are blocked:
+For Cloudflare-only publishing with a custom domain, pass that domain as the verification URL:
+
+```bash
+python3 scripts/deploy_static_html_cloudflare.py \
+  --source /path/to/index.html \
+  --worker-name bi-dashboard \
+  --url https://bi.example.com/ \
+  --must-contain "Expected page title"
+```
+
+GitHub Pages fallback exists for exceptional cases only and requires explicit authorization:
 
 ```bash
 python3 scripts/deploy_static_html_cloudflare.py \
@@ -175,20 +176,8 @@ python3 scripts/deploy_static_html_cloudflare.py \
   --worker-name bi-dashboard \
   --url https://bi-dashboard.example.workers.dev/ \
   --github-pages-repo OWNER/REPO \
-  --github-pages-dir /path/to/local/repo \
-  --github-pages-path customer-usage \
+  --allow-github-pages-fallback \
   --must-contain "Expected page title"
 ```
 
-If the fallback already exists and should only be verified:
-
-```bash
-python3 scripts/deploy_static_html_cloudflare.py \
-  --source /path/to/index.html \
-  --worker-name bi-dashboard \
-  --url https://bi-dashboard.example.workers.dev/ \
-  --fallback-url https://owner.github.io/repo/customer-usage/ \
-  --must-contain "Expected page title"
-```
-
-Use the printed `Public URL` as the final answer. Do not present a Cloudflare URL as the main result if the script verified a fallback instead.
+Use the printed `Public URL` as the final answer. In normal use, that URL should be a Cloudflare URL.
